@@ -35,6 +35,10 @@ html, body {
   -webkit-tap-highlight-color: transparent;
   scroll-behavior: smooth;
   overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* Utilities */
@@ -398,6 +402,32 @@ html, body {
   background-color: #ffffff;
   border-bottom: 1px solid var(--purple-100);
   box-shadow: var(--shadow-sm);
+}
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.btn-fullscreen-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.5rem;
+  background-color: var(--purple-100);
+  color: var(--accent-lm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-fullscreen-toggle:hover {
+  background-color: var(--purple-200);
+  transform: translateY(-1px);
+}
+.btn-fullscreen-toggle:active {
+  transform: scale(0.96);
 }
 .reader-title-block { flex: 1; min-width: 0; }
 .reader-title { font-size: 1.25rem; color: var(--accent-lm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }

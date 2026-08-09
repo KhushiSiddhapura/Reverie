@@ -139,6 +139,9 @@ const statusSelect = document.getElementById('status-select');
 // Reader Overlay
 const readerOverlay = document.getElementById('reader-overlay');
 const closeReaderBtn = document.getElementById('close-reader-btn');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+const fsIconEnter = document.getElementById('fs-icon-enter');
+const fsIconExit = document.getElementById('fs-icon-exit');
 const readerBookTitle = document.getElementById('reader-book-title');
 const readerBookAuthor = document.getElementById('reader-book-author');
 const readerRingFill = document.getElementById('reader-ring-fill');
@@ -406,6 +409,11 @@ function setupEventListeners() {
 
   // Reader events
   closeReaderBtn.addEventListener('click', closePdfReader);
+  if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', updateFullscreenUI);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+  setupAntiZoom();
+
   prevPageBtn.addEventListener('click', () => navigatePage('prev'));
   nextPageBtn.addEventListener('click', () => navigatePage('next'));
   pageCounterBtn.addEventListener('click', () => {
@@ -569,6 +577,10 @@ async function openPdfReader(book) {
 }
 
 function closePdfReader() {
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
   readerOverlay.classList.add('hidden');
   pageCanvasCache.clear();
   activePdfDoc = null;
@@ -696,6 +708,55 @@ function handleJump() {
     preloadAdjacentPages(currentReaderPage);
     jumpModal.classList.add('hidden');
   }
+}
+
+/* ── Fullscreen & Anti-Zoom Utilities ─────────────────────────────────── */
+function toggleFullscreen() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (readerOverlay.requestFullscreen) {
+      readerOverlay.requestFullscreen();
+    } else if (readerOverlay.webkitRequestFullscreen) {
+      readerOverlay.webkitRequestFullscreen();
+    }
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  }
+}
+
+function updateFullscreenUI() {
+  const isFS = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  if (fsIconEnter && fsIconExit) {
+    if (isFS) {
+      fsIconEnter.classList.add('hidden');
+      fsIconExit.classList.remove('hidden');
+    } else {
+      fsIconEnter.classList.remove('hidden');
+      fsIconExit.classList.add('hidden');
+    }
+  }
+}
+
+function setupAntiZoom() {
+  // Prevent iOS / mobile touch pinch zoom
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+
+  // Prevent desktop Ctrl + mouse wheel zoom
+  document.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
+
+  // Prevent multi-touch gesture zoom
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length > 1) {
+      e.preventDefault();
+    }
+  }, { passive: false });
 }
 
 /* ── PWA Installation Prompt ─────────────────────────────────────────── */
