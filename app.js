@@ -431,10 +431,32 @@ function setupEventListeners() {
     }
   });
 
-  // Reader edge click
-  document.getElementById('reader-viewport').addEventListener('click', (e) => {
+  // Reader edge click & touch swipe navigation
+  const readerViewport = document.getElementById('reader-viewport');
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  readerViewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+
+  readerViewport.addEventListener('touchend', (e) => {
+    if (readerLoading.classList.contains('hidden') && !isFlipping && e.changedTouches.length === 1) {
+      const deltaX = e.changedTouches[0].clientX - touchStartX;
+      const deltaY = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
+        if (deltaX < 0) navigatePage('next');
+        else navigatePage('prev');
+      }
+    }
+  }, { passive: true });
+
+  readerViewport.addEventListener('click', (e) => {
     if (readerLoading.classList.contains('hidden') && !isFlipping) {
-      const rect = e.currentTarget.getBoundingClientRect();
+      const rect = readerViewport.getBoundingClientRect();
       const x = e.clientX - rect.left;
       if (x > rect.width * 0.65) navigatePage('next');
       else if (x < rect.width * 0.35) navigatePage('prev');
@@ -502,11 +524,14 @@ async function handleFormSubmit(e) {
   renderApp();
 }
 
-/* ── PDF Reader Viewer & 3D Page Turn ──────────────────────────────────── */
+/* ── PDF Reader Viewer, Pre-rendering Cache & 3D Page Turn ───────────────── */
+const pageCanvasCache = new Map();
+
 async function openPdfReader(book) {
   activeBook = book;
   readerBookTitle.textContent = book.title;
   readerBookAuthor.textContent = book.author;
+  pageCanvasCache.clear();
 
   readerStage.classList.add('hidden');
   readerLoading.classList.remove('hidden');
@@ -535,8 +560,19 @@ async function openPdfReader(book) {
     readerLoading.classList.add('hidden');
     readerStage.classList.remove('hidden');
 
+    // Ensure idle layers are in clean state
+    const staticPage = document.getElementById('static-page');
+    const arrivingPage = document.getElementById('arriving-page');
+    staticPage.style.display = 'flex';
+    arrivingPage.style.display = 'none';
+    flippingWrapper.style.display = 'none';
+    flippingWrapper.className = 'flipping-wrapper';
+
     updateReaderUI();
-    renderPageToCanvas(currentReaderPage, staticCanvas);
+    requestAnimationFrame(async () => {
+      await renderPageToCanvas(currentReaderPage, staticCanvas);
+      preloadAdjacentPages(currentReaderPage);
+    });
   } catch (err) {
     console.error('Error opening reader:', err);
     alert('Failed to load PDF. Please re-upload.');
@@ -546,6 +582,7 @@ async function openPdfReader(book) {
 
 function closePdfReader() {
   readerOverlay.classList.add('hidden');
+  pageCanvasCache.clear();
   activePdfDoc = null;
   activeBook = null;
   renderApp();
@@ -553,6 +590,7 @@ function closePdfReader() {
 
 async function renderPageToCanvas(pageNum, canvas) {
   if (!activePdfDoc || pageNum < 1 || pageNum > totalReaderPages) return;
+
   const page = await activePdfDoc.getPage(pageNum);
   const viewport0 = page.getViewport({ scale: 1 });
 
@@ -575,6 +613,36 @@ async function renderPageToCanvas(pageNum, canvas) {
     viewport,
     transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
   }).promise;
+}
+
+// Render offscreen canvas for caching
+async function getOrRenderCachedCanvas(pageNum) {
+  if (pageCanvasCache.has(pageNum)) {
+    return pageCanvasCache.get(pageNum);
+  }
+  const offscreen = document.createElement('canvas');
+  await renderPageToCanvas(pageNum, offscreen);
+  if (pageCanvasCache.size > 10) {
+    const firstKey = pageCanvasCache.keys().next().value;
+    pageCanvasCache.delete(firstKey);
+  }
+  pageCanvasCache.set(pageNum, offscreen);
+  return offscreen;
+}
+
+function preloadAdjacentPages(pageNum) {
+  if (!activePdfDoc) return;
+  if (pageNum + 1 <= totalReaderPages) getOrRenderCachedCanvas(pageNum + 1);
+  if (pageNum - 1 >= 1) getOrRenderCachedCanvas(pageNum - 1);
+}
+
+function copyCanvasContent(srcCanvas, destCanvas) {
+  destCanvas.width = srcCanvas.width;
+  destCanvas.height = srcCanvas.height;
+  destCanvas.style.width = srcCanvas.style.width;
+  destCanvas.style.height = srcCanvas.style.height;
+  const ctx = destCanvas.getContext('2d');
+  ctx.drawImage(srcCanvas, 0, 0);
 }
 
 function updateReaderUI() {
@@ -601,7 +669,7 @@ function updateReaderUI() {
   }
 }
 
-/* ── Realistic 3D Page Turn ───────────────────────────────────────────── */
+/* ── Realistic 3D Page Turn with Pre-rendering & Hardware Acceleration ─── */
 async function navigatePage(dir) {
   if (isFlipping || !activePdfDoc) return;
   const target = dir === 'next' ? currentReaderPage + 1 : currentReaderPage - 1;
@@ -612,42 +680,56 @@ async function navigatePage(dir) {
   const staticPage = document.getElementById('static-page');
   const arrivingPage = document.getElementById('arriving-page');
 
+  // Fetch or render page canvases
+  const currentCanvasObj = pageCanvasCache.has(currentReaderPage)
+    ? pageCanvasCache.get(currentReaderPage)
+    : staticCanvas;
+  const targetCanvasObj = await getOrRenderCachedCanvas(target);
+
   if (dir === 'next') {
-    // Current page turns away to reveal next target page underneath
-    await renderPageToCanvas(currentReaderPage, frontCanvas);
-    await renderPageToCanvas(target, arrivingCanvas);
+    copyCanvasContent(currentCanvasObj, frontCanvas);
+    copyCanvasContent(targetCanvasObj, arrivingCanvas);
 
     staticPage.style.display = 'none';
     arrivingPage.style.display = 'flex';
+    flippingWrapper.style.display = 'block';
 
     flippingWrapper.className = 'flipping-wrapper';
     void flippingWrapper.offsetWidth; // trigger reflow
     flippingWrapper.className = 'flipping-wrapper flip-next';
   } else {
-    // Target page flips from left back over current page
-    await renderPageToCanvas(target, frontCanvas);
-    await renderPageToCanvas(currentReaderPage, arrivingCanvas);
+    copyCanvasContent(targetCanvasObj, frontCanvas);
+    copyCanvasContent(currentCanvasObj, arrivingCanvas);
 
     staticPage.style.display = 'none';
     arrivingPage.style.display = 'flex';
+    flippingWrapper.style.display = 'block';
 
     flippingWrapper.className = 'flipping-wrapper';
     void flippingWrapper.offsetWidth; // trigger reflow
     flippingWrapper.className = 'flipping-wrapper flip-prev';
   }
 
-  clearTimeout(flipTimer);
-  flipTimer = setTimeout(async () => {
-    currentReaderPage = target;
-    await renderPageToCanvas(currentReaderPage, staticCanvas);
+  const finishFlip = async () => {
+    flippingWrapper.removeEventListener('animationend', finishFlip);
+    clearTimeout(flipTimer);
 
-    flippingWrapper.className = 'flipping-wrapper';
+    currentReaderPage = target;
+    copyCanvasContent(targetCanvasObj, staticCanvas);
+
     staticPage.style.display = 'flex';
     arrivingPage.style.display = 'none';
+    flippingWrapper.className = 'flipping-wrapper';
+    flippingWrapper.style.display = 'none'; // Crucial: hide when idle!
 
     isFlipping = false;
     updateReaderUI();
-  }, 800);
+    preloadAdjacentPages(currentReaderPage);
+  };
+
+  flippingWrapper.addEventListener('animationend', finishFlip, { once: true });
+  clearTimeout(flipTimer);
+  flipTimer = setTimeout(finishFlip, 600);
 }
 
 function handleJump() {
@@ -656,6 +738,7 @@ function handleJump() {
     currentReaderPage = val;
     renderPageToCanvas(currentReaderPage, staticCanvas);
     updateReaderUI();
+    preloadAdjacentPages(currentReaderPage);
     jumpModal.classList.add('hidden');
   }
 }
