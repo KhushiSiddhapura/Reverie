@@ -436,20 +436,19 @@ html, body {
   margin: 0 auto;
 }
 
-.page-layer {
+.page-card {
   position: absolute; inset: 0;
   border-radius: 6px; overflow: hidden;
   box-shadow: 0 8px 30px rgba(45, 27, 78, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
   background-color: #ffffff;
   display: flex; align-items: center; justify-content: center;
+  will-change: transform, opacity;
 }
-.arriving-layer { z-index: 1; display: none; }
-.static-layer { z-index: 1; display: flex; }
 
-.arriving-shadow {
-  position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  opacity: 0;
-  background: radial-gradient(ellipse at left, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0.12) 40%, transparent 80%);
+.reader-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .spine-shadow {
@@ -458,119 +457,35 @@ html, body {
   background: linear-gradient(to right, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.06) 60%, transparent 100%);
 }
 
-.flipping-wrapper {
-  position: absolute; inset: 0; z-index: 2;
-  transform-style: preserve-3d;
-  display: none;
-}
-.flipping-wrapper.flip-next,
-.flipping-wrapper.flip-prev {
-  display: block;
+/* ── Smooth Simple Page Transitions ─────────────────────────────────────── */
+.slide-next-anim {
+  animation: slideNext 220ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
-.page-face {
-  position: absolute; inset: 0;
-  backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  border-radius: 6px; overflow: hidden;
-  background-color: #ffffff;
-  display: flex; align-items: center; justify-content: center;
+.slide-prev-anim {
+  animation: slidePrev 220ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
-.front-face { box-shadow: 0 4px 20px rgba(45, 27, 78, 0.15); }
-.back-face {
-  transform: rotateY(180deg);
-  background-color: #ffffff;
-  box-shadow: 0 4px 20px rgba(45, 27, 78, 0.15);
-}
-.back-face canvas {
-  transform: scaleX(-1);
-}
-.paper-texture {
-  position: absolute; inset: 0; pointer-events: none; z-index: 2;
-  background-image: repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(180,160,120,0.03) 28px, rgba(180,160,120,0.03) 29px);
-  mix-blend-mode: multiply;
-}
-.lift-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 3; }
 
-/* ── Realistic Curvy 3D Page Curl Keyframes ──────────────────────────── */
-@keyframes pageFlipNext {
+@keyframes slideNext {
   0% {
-    transform: rotateY(0deg) scaleX(1) skewY(0deg) translateZ(0px);
-  }
-  25% {
-    transform: rotateY(-40deg) scaleX(0.91) skewY(-3.5deg) translateZ(20px);
-  }
-  50% {
-    transform: rotateY(-90deg) scaleX(0.76) skewY(0deg) translateZ(36px);
-  }
-  75% {
-    transform: rotateY(-140deg) scaleX(0.91) skewY(3.5deg) translateZ(20px);
+    opacity: 0.35;
+    transform: translateX(32px);
   }
   100% {
-    transform: rotateY(-180deg) scaleX(1) skewY(0deg) translateZ(0px);
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
-@keyframes pageFlipPrev {
+@keyframes slidePrev {
   0% {
-    transform: rotateY(-180deg) scaleX(1) skewY(0deg) translateZ(0px);
-  }
-  25% {
-    transform: rotateY(-140deg) scaleX(0.91) skewY(3.5deg) translateZ(20px);
-  }
-  50% {
-    transform: rotateY(-90deg) scaleX(0.76) skewY(0deg) translateZ(36px);
-  }
-  75% {
-    transform: rotateY(-40deg) scaleX(0.91) skewY(-3.5deg) translateZ(20px);
+    opacity: 0.35;
+    transform: translateX(-32px);
   }
   100% {
-    transform: rotateY(0deg) scaleX(1) skewY(0deg) translateZ(0px);
+    opacity: 1;
+    transform: translateX(0);
   }
-}
-
-@keyframes dropShadowLift {
-  0%   { opacity: 0; }
-  50%  { opacity: 0.55; }
-  100% { opacity: 0; }
-}
-
-@keyframes dynamicArrivingShadow {
-  0%   { opacity: 0; }
-  50%  { opacity: 0.65; }
-  100% { opacity: 0; }
-}
-
-.flip-next {
-  transform-origin: left center;
-  animation: pageFlipNext 700ms cubic-bezier(0.35, 0.01, 0.25, 1) forwards;
-}
-.flip-next .front-face .lift-shadow {
-  animation: dropShadowLift 700ms ease-in-out forwards;
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.12) 50%, transparent 100%);
-}
-.flip-next #back-lift-shadow {
-  animation: dropShadowLift 700ms ease-in-out forwards;
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.1) 50%, transparent 100%);
-}
-
-.flip-prev {
-  transform-origin: left center;
-  animation: pageFlipPrev 700ms cubic-bezier(0.35, 0.01, 0.25, 1) forwards;
-}
-.flip-prev .front-face .lift-shadow {
-  animation: dropShadowLift 700ms ease-in-out forwards;
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.1) 50%, transparent 100%);
-}
-.flip-prev #back-lift-shadow {
-  animation: dropShadowLift 700ms ease-in-out forwards;
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.12) 50%, transparent 100%);
-}
-
-.flip-next ~ .arriving-layer .arriving-shadow,
-.flip-prev ~ .arriving-layer .arriving-shadow,
-#reader-stage:has(.flip-next) #arriving-shadow,
-#reader-stage:has(.flip-prev) #arriving-shadow {
-  animation: dynamicArrivingShadow 650ms ease-in-out forwards;
 }
 
 /* Controls */
