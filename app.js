@@ -140,6 +140,7 @@ const statusSelect = document.getElementById('status-select');
 const readerOverlay = document.getElementById('reader-overlay');
 const closeReaderBtn = document.getElementById('close-reader-btn');
 const fullscreenBtn = document.getElementById('fullscreen-btn');
+const exitFullscreenBtn = document.getElementById('exit-fullscreen-btn');
 const fsIconEnter = document.getElementById('fs-icon-enter');
 const fsIconExit = document.getElementById('fs-icon-exit');
 const readerBookTitle = document.getElementById('reader-book-title');
@@ -410,6 +411,7 @@ function setupEventListeners() {
   // Reader events
   closeReaderBtn.addEventListener('click', closePdfReader);
   if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
+  if (exitFullscreenBtn) exitFullscreenBtn.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', updateFullscreenUI);
   document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
   window.addEventListener('resize', () => {
@@ -675,34 +677,86 @@ function updateReaderUI() {
   }
 }
 
-/* ── Fast & Smooth Simple Page Transition ─────────────────────────────────── */
+/* ── Ultra-Realistic 3D Page Turn Transition ────────────────────────────── */
 async function navigatePage(dir) {
   if (isFlipping || !activePdfDoc) return;
   const target = dir === 'next' ? currentReaderPage + 1 : currentReaderPage - 1;
   if (target < 1 || target > totalReaderPages) return;
 
   isFlipping = true;
-  currentReaderPage = target;
 
-  const animClass = dir === 'next' ? 'slide-next-anim' : 'slide-prev-anim';
+  const staticPage = document.getElementById('static-page');
+  const arrivingPage = document.getElementById('arriving-page');
+  const flippingWrapper = document.getElementById('flipping-wrapper');
+  const frontCanvas = document.getElementById('front-canvas');
+  const backCanvas = document.getElementById('back-canvas');
+  const arrivingCanvas = document.getElementById('arriving-canvas');
 
-  // Render target page directly to reader canvas
-  await renderPageToCanvas(currentReaderPage, readerCanvas);
-  updateReaderUI();
-
-  // Trigger smooth 220ms slide animation
-  const card = document.getElementById('page-card') || pageCard;
-  if (card) {
-    card.classList.remove('slide-next-anim', 'slide-prev-anim');
-    void card.offsetWidth; // trigger reflow
-    card.classList.add(animClass);
+  // 1. Snapshot current page canvas representation
+  let currentCanvasObj = pageCanvasCache.get(currentReaderPage);
+  if (!currentCanvasObj) {
+    currentCanvasObj = await getOrRenderCachedCanvas(currentReaderPage);
   }
 
-  setTimeout(() => {
-    if (card) card.classList.remove('slide-next-anim', 'slide-prev-anim');
+  // 2. Pre-fetch target page canvas
+  const targetCanvasObj = await getOrRenderCachedCanvas(target);
+
+  // 3. Setup 3D flip layers synchronously:
+  if (dir === 'next') {
+    // Turning forward (Page N -> Page N+1):
+    // Leaf Front: Page N (current page user is leaving)
+    // Leaf Back: Page N+1 (target page landing)
+    // Arriving layer: Page N+1 (target page revealed underneath)
+    copyCanvasContent(currentCanvasObj || readerCanvas, frontCanvas);
+    if (backCanvas) copyCanvasContent(targetCanvasObj, backCanvas);
+    if (arrivingCanvas) copyCanvasContent(targetCanvasObj, arrivingCanvas);
+
+    staticPage.style.display = 'none';
+    arrivingPage.style.display = 'flex';
+    flippingWrapper.style.display = 'block';
+
+    flippingWrapper.className = 'flipping-wrapper';
+    void flippingWrapper.offsetWidth; // trigger reflow
+    flippingWrapper.className = 'flipping-wrapper flip-next';
+  } else {
+    // Turning backward (Page N -> Page N-1):
+    // Leaf Back: Page N (current page user is leaving from left)
+    // Leaf Front: Page N-1 (target page landing on right)
+    // Arriving layer: Page N-1 (target page revealed underneath)
+    copyCanvasContent(targetCanvasObj, frontCanvas);
+    if (backCanvas) copyCanvasContent(currentCanvasObj || readerCanvas, backCanvas);
+    if (arrivingCanvas) copyCanvasContent(targetCanvasObj, arrivingCanvas);
+
+    staticPage.style.display = 'none';
+    arrivingPage.style.display = 'flex';
+    flippingWrapper.style.display = 'block';
+
+    flippingWrapper.className = 'flipping-wrapper';
+    void flippingWrapper.offsetWidth; // trigger reflow
+    flippingWrapper.className = 'flipping-wrapper flip-prev';
+  }
+
+  // 4. Complete transition after animation ends (480ms):
+  const finishFlip = async () => {
+    flippingWrapper.removeEventListener('animationend', finishFlip);
+    clearTimeout(flipTimer);
+
+    currentReaderPage = target;
+    await renderPageToCanvas(currentReaderPage, readerCanvas);
+
+    staticPage.style.display = 'flex';
+    arrivingPage.style.display = 'none';
+    flippingWrapper.className = 'flipping-wrapper';
+    flippingWrapper.style.display = 'none';
+
     isFlipping = false;
+    updateReaderUI();
     preloadAdjacentPages(currentReaderPage);
-  }, 220);
+  };
+
+  flippingWrapper.addEventListener('animationend', finishFlip, { once: true });
+  clearTimeout(flipTimer);
+  flipTimer = setTimeout(finishFlip, 500);
 }
 
 function handleJump() {

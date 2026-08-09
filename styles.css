@@ -486,13 +486,116 @@ html, body {
   object-fit: contain;
 }
 
-/* Immersive Native Fullscreen */
+/* Floating Fullscreen Exit Pill */
+.floating-exit-fs-btn {
+  position: fixed;
+  top: 1rem;
+  right: 1.25rem;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  background-color: rgba(45, 27, 78, 0.85);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: all 0.25 ease;
+}
+.floating-exit-fs-btn:hover {
+  background-color: rgba(107, 70, 193, 0.95);
+  transform: scale(1.05);
+}
+
+/* ── Pure Distraction-Free Fullscreen Mode ──────────────────────────── */
+/* Hides ALL topbar, progress track, bottom controls: ONLY PDF page visible! */
+.reader-overlay:fullscreen .reader-topbar,
+.reader-overlay:-webkit-full-screen .reader-topbar,
+.reader-overlay.is-fullscreen .reader-topbar,
+.reader-overlay:fullscreen .reader-progress-track,
+.reader-overlay:-webkit-full-screen .reader-progress-track,
+.reader-overlay.is-fullscreen .reader-progress-track,
+.reader-overlay:fullscreen .reader-controls,
+.reader-overlay:-webkit-full-screen .reader-controls,
+.reader-overlay.is-fullscreen .reader-controls {
+  display: none !important;
+}
+
 .reader-overlay:fullscreen,
 .reader-overlay:-webkit-full-screen,
 .reader-overlay.is-fullscreen {
-  background-color: #120b20;
+  background-color: #0d0818;
 }
-  max-height: 100%;
+
+.reader-overlay:fullscreen .reader-viewport,
+.reader-overlay:-webkit-full-screen .reader-viewport,
+.reader-overlay.is-fullscreen .reader-viewport {
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  background-color: #0d0818;
+}
+
+.reader-overlay:fullscreen #exit-fullscreen-btn,
+.reader-overlay:-webkit-full-screen #exit-fullscreen-btn,
+.reader-overlay.is-fullscreen #exit-fullscreen-btn {
+  display: inline-flex !important;
+}
+
+/* ── Ultra-Realistic 3D Page Turn Physics ────────────────────────────── */
+.page-layer {
+  position: absolute; inset: 0;
+  background-color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.arriving-layer { z-index: 1; display: none; }
+.static-layer { z-index: 1; display: flex; }
+
+.flipping-wrapper {
+  position: absolute; inset: 0; z-index: 10;
+  transform-style: preserve-3d;
+  display: none;
+}
+.flipping-wrapper.flip-next,
+.flipping-wrapper.flip-prev {
+  display: block;
+}
+
+.page-face {
+  position: absolute; inset: 0;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background-color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+
+.front-face {
+  z-index: 2;
+  box-shadow: -4px 0 25px rgba(0, 0, 0, 0.25);
+}
+
+.back-face {
+  z-index: 1;
+  transform: rotateY(180deg);
+  box-shadow: 4px 0 25px rgba(0, 0, 0, 0.25);
+}
+
+/* Crucial un-mirroring for canvas inside back-face */
+.back-face canvas {
+  transform: scaleX(-1);
+}
+
+.leaf-shadow {
+  position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  opacity: 0;
 }
 
 .spine-shadow {
@@ -501,35 +604,72 @@ html, body {
   background: linear-gradient(to right, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.06) 60%, transparent 100%);
 }
 
-/* ── Smooth Simple Page Transitions ─────────────────────────────────────── */
-.slide-next-anim {
-  animation: slideNext 220ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-
-.slide-prev-anim {
-  animation: slidePrev 220ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-
-@keyframes slideNext {
+/* Dynamic Keyframes for Next Page (0deg -> -180deg) */
+@keyframes turnNextPage {
   0% {
-    opacity: 0.35;
-    transform: translateX(32px);
+    transform: perspective(2000px) rotateY(0deg) scaleX(1) translateZ(0px);
+  }
+  30% {
+    transform: perspective(2000px) rotateY(-45deg) scaleX(0.96) translateZ(15px);
+  }
+  60% {
+    transform: perspective(2000px) rotateY(-115deg) scaleX(0.96) translateZ(15px);
   }
   100% {
-    opacity: 1;
-    transform: translateX(0);
+    transform: perspective(2000px) rotateY(-180deg) scaleX(1) translateZ(0px);
   }
 }
 
-@keyframes slidePrev {
+/* Dynamic Keyframes for Prev Page (-180deg -> 0deg) */
+@keyframes turnPrevPage {
   0% {
-    opacity: 0.35;
-    transform: translateX(-32px);
+    transform: perspective(2000px) rotateY(-180deg) scaleX(1) translateZ(0px);
+  }
+  30% {
+    transform: perspective(2000px) rotateY(-135deg) scaleX(0.96) translateZ(15px);
+  }
+  60% {
+    transform: perspective(2000px) rotateY(-65deg) scaleX(0.96) translateZ(15px);
   }
   100% {
-    opacity: 1;
-    transform: translateX(0);
+    transform: perspective(2000px) rotateY(0deg) scaleX(1) translateZ(0px);
   }
+}
+
+@keyframes shadowFadeOutIn {
+  0%   { opacity: 0; }
+  50%  { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+.flip-next {
+  transform-origin: left center;
+  animation: turnNextPage 480ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+.flip-next .front-face .leaf-shadow {
+  animation: shadowFadeOutIn 480ms ease-in-out forwards;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.4) 0%, transparent 100%);
+}
+
+.flip-next .back-face .leaf-shadow {
+  animation: shadowFadeOutIn 480ms ease-in-out forwards;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.4) 0%, transparent 100%);
+}
+
+.flip-prev {
+  transform-origin: left center;
+  animation: turnPrevPage 480ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+.flip-prev .front-face .leaf-shadow {
+  animation: shadowFadeOutIn 480ms ease-in-out forwards;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.4) 0%, transparent 100%);
+}
+
+.flip-prev .back-face .leaf-shadow {
+  animation: shadowFadeOutIn 480ms ease-in-out forwards;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.4) 0%, transparent 100%);
 }
 
 /* Controls */
