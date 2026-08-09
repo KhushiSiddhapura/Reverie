@@ -609,14 +609,32 @@ async function navigatePage(dir) {
 
   isFlipping = true;
 
-  // 1. Render arriving page under Z=1
-  await renderPageToCanvas(target, arrivingCanvas);
+  const staticPage = document.getElementById('static-page');
+  const arrivingPage = document.getElementById('arriving-page');
 
-  // 2. Render departing page on Z=2 front face
-  await renderPageToCanvas(currentReaderPage, frontCanvas);
+  if (dir === 'next') {
+    // Current page turns away to reveal next target page underneath
+    await renderPageToCanvas(currentReaderPage, frontCanvas);
+    await renderPageToCanvas(target, arrivingCanvas);
 
-  // 3. Apply 3D flip animation class
-  flippingWrapper.className = `flipping-wrapper ${dir === 'next' ? 'flip-next' : 'flip-prev'}`;
+    staticPage.style.display = 'none';
+    arrivingPage.style.display = 'flex';
+
+    flippingWrapper.className = 'flipping-wrapper';
+    void flippingWrapper.offsetWidth; // trigger reflow
+    flippingWrapper.className = 'flipping-wrapper flip-next';
+  } else {
+    // Target page flips from left back over current page
+    await renderPageToCanvas(target, frontCanvas);
+    await renderPageToCanvas(currentReaderPage, arrivingCanvas);
+
+    staticPage.style.display = 'none';
+    arrivingPage.style.display = 'flex';
+
+    flippingWrapper.className = 'flipping-wrapper';
+    void flippingWrapper.offsetWidth; // trigger reflow
+    flippingWrapper.className = 'flipping-wrapper flip-prev';
+  }
 
   clearTimeout(flipTimer);
   flipTimer = setTimeout(async () => {
@@ -624,9 +642,12 @@ async function navigatePage(dir) {
     await renderPageToCanvas(currentReaderPage, staticCanvas);
 
     flippingWrapper.className = 'flipping-wrapper';
+    staticPage.style.display = 'flex';
+    arrivingPage.style.display = 'none';
+
     isFlipping = false;
     updateReaderUI();
-  }, 750);
+  }, 800);
 }
 
 function handleJump() {

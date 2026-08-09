@@ -469,32 +469,56 @@ html, body {
 }
 .lift-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 
-/* ── Realistic 3D Page Curl Keyframes ──────────────────────────────────── */
+/* ── Ultra-Realistic Curvy 3D Page Curl Keyframes ──────────────────────────── */
+/*
+ * Enhanced paper curvature physics:
+ *   - Starts flat at spine
+ *   - 15%: Initial lift-off with paper flex (scaleX 0.94, skewY -2.5deg)
+ *   - 45%: Peak arch curvature (scaleX 0.74, skewY -1deg, translateY -3px)
+ *   - 55%: Peak arch transition (scaleX 0.74, skewY 1deg, translateY -3px)
+ *   - 85%: Paper uncurls as it lands (scaleX 0.94, skewY 2.5deg)
+ *   - 100%: Flat on destination side
+ */
 @keyframes pageFlipNext {
-  0%   { transform: perspective(1600px) rotateY(0deg)    scaleX(1)    translateX(0); }
-  20%  { transform: perspective(1600px) rotateY(-35deg)  scaleX(0.97) translateX(-1%); }
-  45%  { transform: perspective(1600px) rotateY(-82deg)  scaleX(0.82) translateX(-4%); }
-  55%  { transform: perspective(1600px) rotateY(-98deg)  scaleX(0.82) translateX(-4%); }
-  80%  { transform: perspective(1600px) rotateY(-145deg) scaleX(0.97) translateX(-1%); }
-  100% { transform: perspective(1600px) rotateY(-180deg) scaleX(1)    translateX(0); }
+  0%   { transform: perspective(1400px) rotateY(0deg)    scaleX(1)    skewY(0deg)    translateY(0); }
+  15%  { transform: perspective(1400px) rotateY(-28deg)  scaleX(0.94) skewY(-2.5deg) translateY(-1px); }
+  45%  { transform: perspective(1400px) rotateY(-84deg)  scaleX(0.74) skewY(-1deg)   translateY(-3px); }
+  55%  { transform: perspective(1400px) rotateY(-96deg)  scaleX(0.74) skewY(1deg)    translateY(-3px); }
+  85%  { transform: perspective(1400px) rotateY(-152deg) scaleX(0.94) skewY(2.5deg)  translateY(-1px); }
+  100% { transform: perspective(1400px) rotateY(-180deg) scaleX(1)    skewY(0deg)    translateY(0); }
 }
 
 @keyframes pageFlipPrev {
-  0%   { transform: perspective(1600px) rotateY(0deg)   scaleX(1)    translateX(0); }
-  20%  { transform: perspective(1600px) rotateY(35deg)  scaleX(0.97) translateX(1%); }
-  45%  { transform: perspective(1600px) rotateY(82deg)  scaleX(0.82) translateX(4%); }
-  55%  { transform: perspective(1600px) rotateY(98deg)  scaleX(0.82) translateX(4%); }
-  80%  { transform: perspective(1600px) rotateY(145deg) scaleX(0.97) translateX(1%); }
-  100% { transform: perspective(1600px) rotateY(180deg) scaleX(1)    translateX(0); }
+  0%   { transform: perspective(1400px) rotateY(-180deg) scaleX(1)    skewY(0deg)    translateY(0); }
+  15%  { transform: perspective(1400px) rotateY(-152deg) scaleX(0.94) skewY(2.5deg)  translateY(-1px); }
+  45%  { transform: perspective(1400px) rotateY(-96deg)  scaleX(0.74) skewY(1deg)    translateY(-3px); }
+  55%  { transform: perspective(1400px) rotateY(-84deg)  scaleX(0.74) skewY(-1deg)   translateY(-3px); }
+  85%  { transform: perspective(1400px) rotateY(-28deg)  scaleX(0.94) skewY(-2.5deg) translateY(-1px); }
+  100% { transform: perspective(1400px) rotateY(0deg)    scaleX(1)    skewY(0deg)    translateY(0); }
+}
+
+@keyframes shadowLiftNext {
+  0%   { opacity: 0; }
+  50%  { opacity: 0.35; }
+  100% { opacity: 0; }
 }
 
 .flip-next {
   transform-origin: left center;
-  animation: pageFlipNext 750ms cubic-bezier(0.37, 0, 0.63, 1) forwards;
+  animation: pageFlipNext 800ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
+.flip-next .lift-shadow {
+  animation: shadowLiftNext 800ms ease-in-out forwards;
+  background: linear-gradient(to left, rgba(45, 27, 78, 0.28) 0%, transparent 60%);
+}
+
 .flip-prev {
-  transform-origin: right center;
-  animation: pageFlipPrev 750ms cubic-bezier(0.37, 0, 0.63, 1) forwards;
+  transform-origin: left center;
+  animation: pageFlipPrev 800ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.flip-prev .lift-shadow {
+  animation: shadowLiftNext 800ms ease-in-out forwards;
+  background: linear-gradient(to right, rgba(45, 27, 78, 0.28) 0%, transparent 60%);
 }
 
 /* Controls */
