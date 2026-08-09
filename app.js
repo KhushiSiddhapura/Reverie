@@ -151,6 +151,7 @@ const flippingWrapper = document.getElementById('flipping-wrapper');
 
 const staticCanvas = document.getElementById('static-canvas');
 const frontCanvas = document.getElementById('front-canvas');
+const backCanvas = document.getElementById('back-canvas');
 const arrivingCanvas = document.getElementById('arriving-canvas');
 const arrivingPage = document.getElementById('arriving-page');
 
@@ -669,7 +670,7 @@ function updateReaderUI() {
   }
 }
 
-/* ── Realistic 3D Page Turn with Pre-rendering & Hardware Acceleration ─── */
+/* ── Realistic 3D Page Turn with Snapshot State Retention & Dynamic Physics ─── */
 async function navigatePage(dir) {
   if (isFlipping || !activePdfDoc) return;
   const target = dir === 'next' ? currentReaderPage + 1 : currentReaderPage - 1;
@@ -680,14 +681,19 @@ async function navigatePage(dir) {
   const staticPage = document.getElementById('static-page');
   const arrivingPage = document.getElementById('arriving-page');
 
-  // Fetch or render page canvases
+  // 1. Snapshot the current visual state of the static page before starting
   const currentCanvasObj = pageCanvasCache.has(currentReaderPage)
     ? pageCanvasCache.get(currentReaderPage)
     : staticCanvas;
+
+  // 2. Pre-fetch target page canvas
   const targetCanvasObj = await getOrRenderCachedCanvas(target);
 
+  // 3. Populate layers synchronously so no content jump occurs mid-flip:
   if (dir === 'next') {
+    // Turning forward: Front face of leaf is Page N (old page), Back face of leaf is Page N+1 (new page)
     copyCanvasContent(currentCanvasObj, frontCanvas);
+    if (backCanvas) copyCanvasContent(targetCanvasObj, backCanvas);
     copyCanvasContent(targetCanvasObj, arrivingCanvas);
 
     staticPage.style.display = 'none';
@@ -698,7 +704,9 @@ async function navigatePage(dir) {
     void flippingWrapper.offsetWidth; // trigger reflow
     flippingWrapper.className = 'flipping-wrapper flip-next';
   } else {
+    // Turning backward: Front face of leaf is Page N-1 (new page), Back face of leaf is Page N (old page)
     copyCanvasContent(targetCanvasObj, frontCanvas);
+    if (backCanvas) copyCanvasContent(currentCanvasObj, backCanvas);
     copyCanvasContent(currentCanvasObj, arrivingCanvas);
 
     staticPage.style.display = 'none';
@@ -710,6 +718,7 @@ async function navigatePage(dir) {
     flippingWrapper.className = 'flipping-wrapper flip-prev';
   }
 
+  // 4. Delayed State Transition: ONLY update currentReaderPage & staticCanvas AFTER animation finishes!
   const finishFlip = async () => {
     flippingWrapper.removeEventListener('animationend', finishFlip);
     clearTimeout(flipTimer);
@@ -720,7 +729,7 @@ async function navigatePage(dir) {
     staticPage.style.display = 'flex';
     arrivingPage.style.display = 'none';
     flippingWrapper.className = 'flipping-wrapper';
-    flippingWrapper.style.display = 'none'; // Crucial: hide when idle!
+    flippingWrapper.style.display = 'none'; // Hide idle flipping layer
 
     isFlipping = false;
     updateReaderUI();
@@ -729,7 +738,7 @@ async function navigatePage(dir) {
 
   flippingWrapper.addEventListener('animationend', finishFlip, { once: true });
   clearTimeout(flipTimer);
-  flipTimer = setTimeout(finishFlip, 600);
+  flipTimer = setTimeout(finishFlip, 700);
 }
 
 function handleJump() {
