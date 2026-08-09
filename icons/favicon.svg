@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6B46C1"/>
+      <stop offset="100%" stop-color="#2D1B4E"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F4F0FA"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
+  <!-- Open Book Icon -->
+  <g transform="translate(96, 128)">
+    <!-- Left page -->
+    <path d="M 32 32 Q 160 0 160 224 Q 160 224 32 240 Z" fill="url(#page)" opacity="0.95"/>
+    <!-- Right page -->
+    <path d="M 288 32 Q 160 0 160 224 Q 160 224 288 240 Z" fill="url(#page)"/>
+    <!-- Center spine -->
+    <line x1="160" y1="16" x2="160" y2="232" stroke="#B794F4" stroke-width="8" stroke-linecap="round"/>
+    <!-- Sparkle accent -->
+    <path d="M 240 64 L 246 80 L 262 86 L 246 92 L 240 108 L 234 92 L 218 86 L 234 80 Z" fill="#F2EBFE"/>
+  </g>
+</svg>

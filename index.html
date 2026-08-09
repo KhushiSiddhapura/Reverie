@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Rêverie – Your personal offline book sanctuary." />
+  <meta name="theme-color" content="#6B46C1" />
+  <title>Rêverie – Book Sanctuary</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/pwa-192x192.png" />
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+</head>
+<body>
+
+  <!-- ── Header ───────────────────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-container max-w">
+      <div class="logo">
+        <span class="logo-icon">📖</span>
+        <h1 class="logo-title font-cursive">Rêverie</h1>
+      </div>
+      <div class="header-actions">
+        <button id="pwa-install-btn" class="btn btn-ghost text-xs hidden">📲 Install App</button>
+        <button id="open-add-modal-btn" class="btn btn-primary">
+          <svg class="icon-sm" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd"/>
+          </svg>
+          <span class="hide-mobile">Add Book</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main Dashboard ──────────────────────────────────────────────────── -->
+  <main class="main-content max-w">
+    <p class="subtitle">Your personal reading sanctuary ✨</p>
+
+    <!-- Search input -->
+    <div class="search-container">
+      <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+      </svg>
+      <input type="search" id="search-input" class="input search-input" placeholder="Search by title or author…" />
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs-container">
+      <button class="tab-btn active" data-tab="all">All Books <span class="tab-count" id="count-all">0</span></button>
+      <button class="tab-btn" data-tab="CurrentlyReading">Reading <span class="tab-count" id="count-reading">0</span></button>
+      <button class="tab-btn" data-tab="WantToRead">Want to Read <span class="tab-count" id="count-want">0</span></button>
+      <button class="tab-btn" data-tab="Finished">Finished <span class="tab-count" id="count-finished">0</span></button>
+    </div>
+
+    <!-- Book Grid -->
+    <div id="book-grid" class="book-grid">
+      <!-- Cards rendered by app.js -->
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <span class="font-cursive footer-logo">Rêverie</span> — Your reading sanctuary
+  </footer>
+
+  <!-- ── Add / Edit Book Modal ────────────────────────────────────────────── -->
+  <div id="book-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title" class="font-cursive text-2xl text-accent">Add New Book</h2>
+        <button id="close-modal-btn" class="icon-btn">&times;</button>
+      </div>
+      <form id="book-form" class="modal-body">
+        <input type="hidden" id="book-id-input" />
+        
+        <div class="form-group">
+          <label for="title-input">Book Title *</label>
+          <input type="text" id="title-input" class="input" placeholder="e.g. The Little Prince" required />
+        </div>
+
+        <div class="form-group">
+          <label for="author-input">Author *</label>
+          <input type="text" id="author-input" class="input" placeholder="e.g. Antoine de Saint-Exupéry" required />
+        </div>
+
+        <div class="form-group">
+          <label for="cover-url-input">Cover Image URL (optional)</label>
+          <input type="url" id="cover-url-input" class="input" placeholder="https://..." />
+        </div>
+
+        <div class="form-group">
+          <label for="status-select">Status</label>
+          <select id="status-select" class="input select">
+            <option value="WantToRead">Want to Read</option>
+            <option value="CurrentlyReading">Currently Reading</option>
+            <option value="Finished">Finished</option>
+          </select>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancel-modal-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Book</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── PDF Reader Modal ────────────────────────────────────────────────── -->
+  <div id="reader-overlay" class="reader-overlay hidden">
+    <!-- Top bar -->
+    <div class="reader-topbar">
+      <button id="close-reader-btn" class="icon-btn" aria-label="Close reader">
+        <svg class="icon-md" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+        </svg>
+      </button>
+
+      <div class="reader-title-block">
+        <p id="reader-book-title" class="font-cursive reader-title">Book Title</p>
+        <p id="reader-book-author" class="reader-author">Author</p>
+      </div>
+
+      <div class="reader-ring-container">
+        <svg width="40" height="40" style="transform: rotate(-90deg);">
+          <circle cx="20" cy="20" r="17" fill="none" stroke="#E9E0F5" stroke-width="3"/>
+          <circle id="reader-ring-fill" cx="20" cy="20" r="17" fill="none" stroke="#6B46C1" stroke-width="3" stroke-dasharray="106.8" stroke-dashoffset="106.8" stroke-linecap="round"/>
+        </svg>
+        <span id="reader-ring-pct" class="reader-ring-text">0%</span>
+      </div>
+    </div>
+
+    <!-- Top progress bar -->
+    <div class="reader-progress-track">
+      <div id="reader-top-bar" class="reader-progress-fill"></div>
+    </div>
+
+    <!-- Page display viewport -->
+    <div id="reader-viewport" class="reader-viewport">
+      <div id="reader-loading" class="reader-loading">
+        <div class="spinner"></div>
+        <p>Loading PDF…</p>
+      </div>
+
+      <div id="reader-stage" class="reader-stage hidden">
+        <!-- Z=1 Arriving Page -->
+        <div id="arriving-page" class="page-layer arriving-layer">
+          <canvas id="arriving-canvas"></canvas>
+          <div id="arriving-shadow" class="arriving-shadow"></div>
+        </div>
+
+        <!-- Z=2 Flipping Page -->
+        <div id="flipping-wrapper" class="flipping-wrapper">
+          <div class="page-face front-face">
+            <canvas id="front-canvas"></canvas>
+            <div id="lift-shadow" class="lift-shadow"></div>
+          </div>
+          <div class="page-face back-face">
+            <div class="paper-texture"></div>
+          </div>
+        </div>
+
+        <!-- Z=1 Static Page when idle -->
+        <div id="static-page" class="page-layer static-layer">
+          <canvas id="static-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom controls -->
+    <div class="reader-controls">
+      <div class="controls-inner max-w-sm">
+        <button id="prev-page-btn" class="nav-btn" aria-label="Previous page">
+          <svg class="icon-md" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+
+        <button id="page-counter-btn" class="counter-btn">
+          <span id="current-page-num">1</span> <span class="muted">/ <span id="total-page-num">1</span></span>
+        </button>
+
+        <button id="next-page-btn" class="nav-btn" aria-label="Next page">
+          <svg class="icon-md" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+      </div>
+      <p class="hints">Tap edges · Swipe · ← → keys</p>
+    </div>
+  </div>
+
+  <!-- ── Jump Modal ──────────────────────────────────────────────────────── -->
+  <div id="jump-modal" class="modal-overlay hidden" style="align-items: flex-end; padding-bottom: 5rem;">
+    <div class="modal-card" style="max-width: 280px; text-align: center;">
+      <p class="font-medium text-lm-text mb-3">Jump to page</p>
+      <input type="number" id="jump-page-input" class="input text-center text-lg mb-3" min="1" />
+      <button id="confirm-jump-btn" class="btn btn-primary w-full">Go</button>
+    </div>
+  </div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+</body>
+</html>
