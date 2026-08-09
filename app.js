@@ -558,9 +558,6 @@ async function openPdfReader(book) {
 
     currentReaderPage = Math.max(1, Math.min(book.lastPageRead || 1, totalReaderPages));
 
-    readerLoading.classList.add('hidden');
-    readerStage.classList.remove('hidden');
-
     // Ensure idle layers are in clean state
     const staticPage = document.getElementById('static-page');
     const arrivingPage = document.getElementById('arriving-page');
@@ -569,11 +566,14 @@ async function openPdfReader(book) {
     flippingWrapper.style.display = 'none';
     flippingWrapper.className = 'flipping-wrapper';
 
+    // Render page where user left off BEFORE revealing stage (no blank page flash)
+    await renderPageToCanvas(currentReaderPage, staticCanvas);
     updateReaderUI();
-    requestAnimationFrame(async () => {
-      await renderPageToCanvas(currentReaderPage, staticCanvas);
-      preloadAdjacentPages(currentReaderPage);
-    });
+
+    readerLoading.classList.add('hidden');
+    readerStage.classList.remove('hidden');
+
+    preloadAdjacentPages(currentReaderPage);
   } catch (err) {
     console.error('Error opening reader:', err);
     alert('Failed to load PDF. Please re-upload.');
@@ -681,18 +681,22 @@ async function navigatePage(dir) {
   const staticPage = document.getElementById('static-page');
   const arrivingPage = document.getElementById('arriving-page');
 
-  // 1. Snapshot the current visual state of the static page before starting
-  const currentCanvasObj = pageCanvasCache.has(currentReaderPage)
-    ? pageCanvasCache.get(currentReaderPage)
-    : staticCanvas;
+  // 1. Snapshot the current page canvas (where user left off)
+  let currentCanvasObj = pageCanvasCache.get(currentReaderPage);
+  if (!currentCanvasObj) {
+    currentCanvasObj = await getOrRenderCachedCanvas(currentReaderPage);
+  }
 
   // 2. Pre-fetch target page canvas
   const targetCanvasObj = await getOrRenderCachedCanvas(target);
 
-  // 3. Populate layers synchronously so no content jump occurs mid-flip:
+  // 3. Populate layers synchronously so no blank frame or content jump occurs:
   if (dir === 'next') {
-    // Turning forward: Front face of leaf is Page N (old page), Back face of leaf is Page N+1 (new page)
-    copyCanvasContent(currentCanvasObj, frontCanvas);
+    // Turning forward (Page N -> Page N+1):
+    // - Front of flipping leaf (0° -> -90°): Page N (current page user is leaving)
+    // - Back of flipping leaf (-90° -> -180°): Page N+1 (target page landing)
+    // - Arriving layer underneath: Page N+1 (target page revealed)
+    copyCanvasContent(currentCanvasObj || staticCanvas, frontCanvas);
     if (backCanvas) copyCanvasContent(targetCanvasObj, backCanvas);
     copyCanvasContent(targetCanvasObj, arrivingCanvas);
 
@@ -704,10 +708,13 @@ async function navigatePage(dir) {
     void flippingWrapper.offsetWidth; // trigger reflow
     flippingWrapper.className = 'flipping-wrapper flip-next';
   } else {
-    // Turning backward: Front face of leaf is Page N-1 (new page), Back face of leaf is Page N (old page)
+    // Turning backward (Page N -> Page N-1):
+    // - Back of flipping leaf (-180° -> -90° on left): Page N (current page lifting off left side)
+    // - Front of flipping leaf (-90° -> 0° on right): Page N-1 (target page landing on right side)
+    // - Arriving layer underneath: Page N-1 (target page revealed)
     copyCanvasContent(targetCanvasObj, frontCanvas);
-    if (backCanvas) copyCanvasContent(currentCanvasObj, backCanvas);
-    copyCanvasContent(currentCanvasObj, arrivingCanvas);
+    if (backCanvas) copyCanvasContent(currentCanvasObj || staticCanvas, backCanvas);
+    copyCanvasContent(targetCanvasObj, arrivingCanvas);
 
     staticPage.style.display = 'none';
     arrivingPage.style.display = 'flex';
@@ -718,7 +725,7 @@ async function navigatePage(dir) {
     flippingWrapper.className = 'flipping-wrapper flip-prev';
   }
 
-  // 4. Delayed State Transition: ONLY update currentReaderPage & staticCanvas AFTER animation finishes!
+  // 4. Delayed State Transition: ONLY finalize state after keyframe animation ends
   const finishFlip = async () => {
     flippingWrapper.removeEventListener('animationend', finishFlip);
     clearTimeout(flipTimer);
@@ -729,7 +736,7 @@ async function navigatePage(dir) {
     staticPage.style.display = 'flex';
     arrivingPage.style.display = 'none';
     flippingWrapper.className = 'flipping-wrapper';
-    flippingWrapper.style.display = 'none'; // Hide idle flipping layer
+    flippingWrapper.style.display = 'none';
 
     isFlipping = false;
     updateReaderUI();
@@ -738,7 +745,7 @@ async function navigatePage(dir) {
 
   flippingWrapper.addEventListener('animationend', finishFlip, { once: true });
   clearTimeout(flipTimer);
-  flipTimer = setTimeout(finishFlip, 700);
+  flipTimer = setTimeout(finishFlip, 720);
 }
 
 function handleJump() {
