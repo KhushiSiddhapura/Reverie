@@ -412,6 +412,11 @@ function setupEventListeners() {
   if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', updateFullscreenUI);
   document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+  window.addEventListener('resize', () => {
+    if (readerOverlay && !readerOverlay.classList.contains('hidden') && activePdfDoc) {
+      renderPageToCanvas(currentReaderPage, readerCanvas);
+    }
+  });
   setupAntiZoom();
 
   prevPageBtn.addEventListener('click', () => navigatePage('prev'));
@@ -595,8 +600,9 @@ async function renderPageToCanvas(pageNum, canvas) {
   const viewport0 = page.getViewport({ scale: 1 });
 
   const stage = document.getElementById('reader-stage');
-  const parentW = stage.clientWidth || 340;
-  const parentH = stage.clientHeight || 480;
+  const viewportEl = document.getElementById('reader-viewport');
+  const parentW = (stage && stage.clientWidth) || (viewportEl && viewportEl.clientWidth) || window.innerWidth;
+  const parentH = (stage && stage.clientHeight) || (viewportEl && viewportEl.clientHeight) || window.innerHeight;
 
   const scale = Math.min(parentW / viewport0.width, parentH / viewport0.height);
   const viewport = page.getViewport({ scale });
@@ -729,6 +735,10 @@ function toggleFullscreen() {
 
 function updateFullscreenUI() {
   const isFS = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  if (readerOverlay) {
+    if (isFS) readerOverlay.classList.add('is-fullscreen');
+    else readerOverlay.classList.remove('is-fullscreen');
+  }
   if (fsIconEnter && fsIconExit) {
     if (isFS) {
       fsIconEnter.classList.add('hidden');
@@ -737,6 +747,9 @@ function updateFullscreenUI() {
       fsIconEnter.classList.remove('hidden');
       fsIconExit.classList.add('hidden');
     }
+  }
+  if (readerOverlay && !readerOverlay.classList.contains('hidden') && activePdfDoc) {
+    renderPageToCanvas(currentReaderPage, readerCanvas);
   }
 }
 
